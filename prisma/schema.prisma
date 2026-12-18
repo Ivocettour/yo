@@ -26,6 +26,36 @@ model User {
   expenses        Expense[]
   budgets         Budget[]
   installmentPlans InstallmentPlan[]
+  gmailConnection GmailConnection?
+}
+
+/// Conexion con Gmail para importar automaticamente los recibos de Uber.
+/// Los tokens se guardan cifrados (AES-256-GCM); nunca en texto plano.
+model GmailConnection {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  /// Cuenta de Gmail autorizada.
+  email                String
+  refreshToken         String
+  accessToken          String?
+  accessTokenExpiresAt DateTime?
+  /// Sincronizacion diaria automatica (cron).
+  autoSync             Boolean   @default(true)
+  /// Solo se importan recibos con fecha mayor o igual a esta.
+  syncSince            DateTime  @db.Date
+  /// Metodo de pago a usar cuando el recibo no permite deducirlo.
+  defaultPaymentMethodId String?
+  lastSyncAt           DateTime?
+  /// "ok" | "error" | "reauth"
+  lastSyncStatus       String?
+  lastSyncError        String?
+  lastImportedCount    Int       @default(0)
+  totalImportedCount   Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user                 User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  defaultPaymentMethod PaymentMethod? @relation(fields: [defaultPaymentMethodId], references: [id], onDelete: SetNull)
 }
 
 /// Sesión de usuario. Se guarda solo el hash del token; el token real vive en la cookie.
@@ -78,9 +108,10 @@ model PaymentMethod {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expenses         Expense[]
-  installmentPlans InstallmentPlan[]
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenses          Expense[]
+  installmentPlans  InstallmentPlan[]
+  gmailConnections  GmailConnection[]
 
   @@unique([userId, name])
   @@unique([userId, key])
@@ -130,6 +161,10 @@ model Expense {
   installments      Int      @default(1)
   installmentNumber Int      @default(1)
   installmentPlanId String?
+  /// De donde salio el gasto: "manual" o "gmail" (recibo de Uber importado).
+  source            String   @default("manual")
+  /// Id del mensaje en el origen externo; evita importar dos veces el mismo recibo.
+  externalId        String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -138,6 +173,7 @@ model Expense {
   paymentMethod   PaymentMethod    @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
   installmentPlan InstallmentPlan? @relation(fields: [installmentPlanId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, externalId])
   @@index([userId, date])
   @@index([userId, categoryId, date])
   @@index([userId, paymentMethodId])

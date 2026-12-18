@@ -37,6 +37,8 @@ export interface ExpenseDTO {
   installments: number;
   installmentNumber: number;
   installmentPlanId: string | null;
+  /** Origen del gasto: "manual" o "gmail" (recibo importado). */
+  source: string;
   createdAt: string;
   category: Pick<CategoryDTO, "id" | "name" | "icon" | "color" | "key">;
   paymentMethod: Pick<PaymentMethodDTO, "id" | "name" | "icon" | "key">;
@@ -72,6 +74,7 @@ export function toExpenseDTO(row: ExpenseRow): ExpenseDTO {
     installments: row.installments,
     installmentNumber: row.installmentNumber,
     installmentPlanId: row.installmentPlanId,
+    source: row.source,
     createdAt: row.createdAt.toISOString(),
     category: row.category,
     paymentMethod: row.paymentMethod,

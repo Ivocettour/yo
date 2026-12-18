@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, CreditCard, Database, LogOut, Tags, UserCircle } from "lucide-react";
+import { ChevronRight, CreditCard, Database, LogOut, Mail, Tags, UserCircle } from "lucide-react";
 import { requireUser } from "@/lib/auth/current-user";
 import { logout } from "@/lib/actions/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -10,6 +10,7 @@ export const metadata = { title: "Configuración" };
 const SECTIONS = [
   { href: "/configuracion/categorias", label: "Categorías", description: "Crear, editar y desactivar", icon: Tags },
   { href: "/configuracion/metodos-pago", label: "Métodos de pago", description: "Efectivo, tarjetas, billeteras", icon: CreditCard },
+  { href: "/configuracion/gmail", label: "Uber desde Gmail", description: "Importar viajes automáticamente", icon: Mail },
   { href: "/configuracion/datos", label: "Datos", description: "Exportar e importar backups", icon: Database },
   { href: "/configuracion/cuenta", label: "Cuenta", description: "Nombre, zona horaria y contraseña", icon: UserCircle },
 ];

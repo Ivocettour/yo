@@ -16,6 +16,7 @@ Aplicación web personal para registrar y analizar gastos, pensada para usarse d
 - Compras en cuotas: cada cuota es un gasto mensual (las estadísticas nunca duplican el total).
 - Categorías y métodos de pago configurables; tema claro/oscuro/sistema.
 - Exportación (JSON completo / CSV) e importación de backups con validación y detección de duplicados.
+- **Importación automática de los viajes de Uber desde Gmail** (solo lectura, con sincronización diaria).
 - Autenticación con email + contraseña, sesiones en base de datos y rutas protegidas.
 
 ## Requisitos
@@ -43,6 +44,10 @@ Copiá `.env.example` a `.env` y completá:
 | `ALLOW_REGISTRATION` | No | `"true"` permite crear cuentas desde `/register`. Por defecto solo se puede crear el **primer** usuario. |
 | `DEFAULT_TIMEZONE` | No | Zona horaria de los usuarios nuevos (default `America/Argentina/Buenos_Aires`). |
 | `SEED_EMAIL` / `SEED_PASSWORD` | No | Credenciales del usuario demo del seed. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Solo para Gmail | Cliente OAuth de Google. Ver [Importar Uber desde Gmail](#importar-uber-desde-gmail). |
+| `APP_URL` | Solo para Gmail | URL pública de la app, para armar el `redirect_uri` de Google. |
+| `CRON_SECRET` | Solo para Gmail | Protege el cron diario que importa los recibos nuevos. |
+| `ENCRYPTION_KEY` | No | Clave para cifrar los tokens de Gmail. Si falta, se deriva de `SESSION_SECRET`. |
 
 Generar un secreto:
 
@@ -136,6 +141,44 @@ Los tests de integración crean usuarios `test-*@test.local` y los eliminan al t
    - Registrá un gasto, recargá la página y comprobá que sigue; cerrá sesión y volvé a entrar.
    - En el celular: abrí la URL en Chrome/Safari → "Agregar a pantalla de inicio" para instalarla como app.
 
+## Importar Uber desde Gmail
+
+La app puede leer los recibos de viaje que Uber manda por mail y crear los gastos sola, así el total del mes sale sin cargar nada a mano. Lee **solo lectura** y únicamente mails de Uber; los pedidos de Uber Eats se ignoran.
+
+Cómo funciona:
+
+- Cada gasto importado guarda el id del mail (`externalId`), así que sincronizar de nuevo nunca duplica.
+- Los tokens de Google se guardan **cifrados** (AES-256-GCM) en la base.
+- Un cron diario (`/api/cron/gmail-sync`, 9:00 UTC ≈ 06:00 de Argentina) trae los recibos nuevos. También podés tocar **Sincronizar ahora** en Configuración → *Uber desde Gmail*.
+- El método de pago sale del recibo (Visa → Crédito, Mercado Pago, efectivo…); si no se puede deducir, usa el que elijas por defecto.
+
+### Configurar las credenciales de Google (una sola vez)
+
+1. Entrá a [console.cloud.google.com](https://console.cloud.google.com) y creá un proyecto.
+2. **APIs y servicios → Biblioteca**: activá la **Gmail API**.
+3. **Pantalla de consentimiento de OAuth**: tipo **Externo**, completá nombre y tu mail de contacto.
+   - Agregá el scope `https://www.googleapis.com/auth/gmail.readonly`.
+   - **Publicá la app** (botón *Publish app*). Sin publicar, la app queda "en pruebas" y **Google vence el permiso cada 7 días**, con lo que tendrías que reconectar seguido. Publicada sin verificar funciona bien para uso personal: solo muestra una pantalla de advertencia la primera vez (*Configuración avanzada → Ir a la app*).
+4. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web**. En *URI de redireccionamiento autorizados* agregá:
+   - `https://TU-APP.vercel.app/api/integrations/gmail/callback`
+   - `http://localhost:3000/api/integrations/gmail/callback` (si querés probar en local)
+5. Cargá en Vercel (Production y Preview) y en tu `.env` local:
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+   - `APP_URL` = la URL de la app (`https://TU-APP.vercel.app`)
+   - `CRON_SECRET` = un valor aleatorio (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
+6. Redeploy y entrá a **Configuración → Uber desde Gmail → Conectar Gmail**.
+
+> El cron está declarado en `vercel.json`. En el plan Hobby de Vercel los crons corren **una vez por día**; con cualquier plan superior podés bajar el intervalo editando ese archivo.
+
+### Si algo falla
+
+| Qué ves | Qué hacer |
+| --- | --- |
+| "Las credenciales de Google no son válidas" | Revisá `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en Vercel y volvé a desplegar. |
+| "Google revocó el permiso" / botón *Volver a conectar* | Pasa si la app quedó sin publicar (vence a los 7 días) o si quitaste el acceso. Reconectá y publicá la app. |
+| `redirect_uri_mismatch` al autorizar | El URI de redireccionamiento en Google tiene que coincidir **exacto** con `APP_URL` + `/api/integrations/gmail/callback`. |
+| No importa ningún viaje | Fijate la fecha de *Importar viajes desde* y que los recibos estén en esa casilla de Gmail (buscá `from:uber.com`). |
+
 ## Estructura del proyecto
 
 ```
@@ -145,6 +188,7 @@ lib/actions/         Server Actions (mutaciones, validadas y acotadas al usuario
 lib/queries/         Lecturas con Prisma (listado, dashboard, estadísticas, presupuestos)
 lib/auth/            Sesiones, contraseñas, rate limit, bootstrap de usuario
 lib/backup/          Exportación/importación JSON y CSV
+lib/integrations/    Gmail: OAuth, cliente de la API, parser de recibos de Uber y sincronización
 lib/utils/           Dinero (ARS), fechas, períodos, cálculos de estadísticas
 lib/validation/      Esquemas Zod (frontend y backend)
 prisma/              schema.prisma, migraciones y seed
@@ -163,6 +207,7 @@ proxy.ts             Protección de rutas
 - `Expense` — gasto: monto, fecha, hora, descripción, notas, origen/destino, cuota N de M, plan.
 - `InstallmentPlan` — compra financiada: total, cantidad de cuotas, fecha de inicio.
 - `Budget` — presupuesto mensual general (`categoryId = null`) o por categoría.
+- `GmailConnection` — cuenta de Gmail conectada: tokens cifrados, preferencias y estado de la última sincronización.
 
 ## Notas
 

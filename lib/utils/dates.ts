@@ -66,6 +66,16 @@ export function nowTimeInTimezone(timeZone: string = DEFAULT_TIMEZONE, now: Date
   }
 }
 
+/** Fecha civil ("YYYY-MM-DD") de un instante cualquiera en la zona horaria dada. */
+export function dateInTimezone(when: Date, timeZone: string = DEFAULT_TIMEZONE): ISODate {
+  return todayInTimezone(timeZone, when);
+}
+
+/** Hora "HH:mm" de un instante cualquiera en la zona horaria dada. */
+export function timeInTimezone(when: Date, timeZone: string = DEFAULT_TIMEZONE): string {
+  return nowTimeInTimezone(timeZone, when);
+}
+
 /** Convierte "YYYY-MM-DD" a un Date UTC a medianoche (para columnas @db.Date). */
 export function toDbDate(iso: ISODate): Date {
   return new Date(`${iso}T00:00:00.000Z`);

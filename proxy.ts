@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isRegistrationFlagEnabled } from "@/lib/auth/registration-flag";
 
 const SESSION_COOKIE = "gastos_session";
-const PUBLIC_PATHS = ["/login", "/register", "/offline"];
+// /api/cron no usa sesión: se protege con CRON_SECRET dentro de la ruta.
+const PUBLIC_PATHS = ["/login", "/register", "/offline", "/api/cron"];
 
 /**
  * Proteccion de rutas a nivel de red: sin cookie de sesion no se llega a la app.

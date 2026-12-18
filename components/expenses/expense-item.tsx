@@ -12,6 +12,7 @@ export function ExpenseItem({ expense, today, showDate = true }: { expense: Expe
     e.time,
     e.paymentMethod.name,
     e.installments > 1 ? `Cuota ${e.installmentNumber}/${e.installments}` : null,
+    e.source === "gmail" ? "Gmail" : null,
   ]
     .filter(Boolean)
     .join(" · ");

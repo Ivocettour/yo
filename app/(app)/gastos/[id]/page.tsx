@@ -47,10 +47,15 @@ export default async function ExpenseDetailPage({ params }: PageProps<"/gastos/[
             </div>
           </div>
           <p className="text-4xl font-bold tabular tracking-tight">{formatMoney(expense.amount)}</p>
-          {expense.installments > 1 ? (
-            <Badge tone="primary" className="self-start">
-              Cuota {expense.installmentNumber} de {expense.installments}
-            </Badge>
+          {expense.installments > 1 || expense.source === "gmail" ? (
+            <div className="flex flex-wrap gap-2">
+              {expense.installments > 1 ? (
+                <Badge tone="primary">
+                  Cuota {expense.installmentNumber} de {expense.installments}
+                </Badge>
+              ) : null}
+              {expense.source === "gmail" ? <Badge tone="neutral">📩 Importado de Gmail</Badge> : null}
+            </div>
           ) : null}
           <dl className="divide-y divide-border/60 rounded-2xl border border-border/60">
             {rows
